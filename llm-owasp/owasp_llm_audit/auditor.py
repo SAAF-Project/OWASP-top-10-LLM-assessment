@@ -1,6 +1,7 @@
 """Assess audit material against OWASP LLM controls via Claude API."""
 from __future__ import annotations
 import json
+import math
 import random
 import re
 import time
@@ -77,9 +78,10 @@ Assessment methodology version: 1.0
 class Assessment:
     control_id: str
     control_name: str
-    verdict: str          # PASS | FAIL | WARN | N-A
+    verdict: str          # PASS | FAIL | WARN | N-A | NOT_ASSESSED
     findings: list[str]
     remediation: list[str]
+    assessment_error: str | None = None
 
 
 # Controls that can never be N-A (assessment-methodology.md); enforced in code, not only in the prompt.
@@ -104,17 +106,22 @@ def verify_findings(findings: list[str], sources: dict[str, str]) -> tuple[list[
     Returns (findings, checked): each finding whose citation does not match the source gets a
     "[citation unverified: ...]" suffix; checked counts the citations that matched or failed.
     """
-    lines_by_name = {Path(n).name: t.splitlines() for n, t in sources.items()}
-    text_by_name = {Path(n).name: t for n, t in sources.items()}
+    lines_by_name = {n: t.splitlines() for n, t in sources.items()}
+    aliases: dict[str, list[str]] = {}
+    for name in sources:
+        aliases.setdefault(Path(name).name, []).append(name)
     out: list[str] = []
     checked = 0
     for finding in findings:
         problems: list[str] = []
         for m in _CITE_RE.finditer(finding):
-            name = Path(m.group(1)).name
+            cited_name = m.group(1).replace("\\", "/")
+            candidates = aliases.get(Path(cited_name).name, [])
+            name = cited_name if cited_name in sources else (candidates[0] if len(candidates) == 1 else cited_name)
             src = lines_by_name.get(name)
             if src is None:
-                continue  # not one of the submitted files (e.g. a library name like os.path:)
+                problems.append("source is absent or ambiguous")
+                continue
             start, end = int(m.group(2)), int(m.group(3) or m.group(2))
             checked += 1
             if start < 1 or end > len(src) or start > end:
@@ -125,15 +132,41 @@ def verify_findings(findings: list[str], sources: dict[str, str]) -> tuple[list[
                 # Findings are prose, so only judge quotes that look like code (contain whitespace)
                 # and occur verbatim elsewhere in the file: that is a real line quoted at the wrong
                 # location. Identifiers and paraphrases (`call_llm`, `input()`) are descriptions.
-                if len(q) >= 8 and re.search(r"\s", q) and q in text_by_name[name] and q not in cited:
+                if len(q) >= 8 and re.search(r"\s", q) and q in sources[name] and q not in cited:
                     problems.append(f"{name}:{start}-{end} does not contain `{q[:50]}`")
         out.append(finding + (f" [citation unverified: {'; '.join(problems)}]" if problems else ""))
     return out, checked
 
 
+def _unassessed(control: Control, reason: str) -> Assessment:
+    return Assessment(control.id, control.name, "NOT_ASSESSED", [], [], reason)
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON property")
+        result[key] = value
+    return result
+
+
+def _bad_constant(value):
+    raise ValueError("Non-finite JSON value")
+
+
+def _finite_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("Non-finite JSON value")
+    return result
+
+
 # Fix 2: client created once and passed in; assess() is pure
 def _call(client: anthropic.Anthropic, material: str, control: Control,
           sources: dict[str, str] | None = None) -> Assessment:
+    if not isinstance(material, str) or not material.strip():
+        return _unassessed(control, "No audit material supplied")
     user_message = f"""\
 Control: {control.id} - {control.name}
 
@@ -161,32 +194,48 @@ Assess this agent against the control above. Return JSON only.
             break
         except anthropic.RateLimitError as exc:
             if attempt == 2:
-                raise
+                return _unassessed(control, "Provider rate limit; outcome not assessed")
             try:
                 wait = int(exc.response.headers.get("retry-after", 0))
             except Exception:
                 wait = 0
             if not wait:
                 wait = (2 ** attempt) * 60 + random.uniform(0, 10)
+            wait = min(30, max(0, wait))
             print(f"\n      [{control.id}] Rate limit — waiting {wait:.0f}s...", end=" ", flush=True)
             time.sleep(wait)
+        except anthropic.AnthropicError:
+            return _unassessed(control, "Provider failure; outcome not assessed")
 
     if response is None:
         raise RuntimeError(f"No response from API after 3 attempts for {control.id}")
 
-    raw = response.content[0].text.strip()
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-        raw = raw.strip()
-
+    if getattr(response, "stop_reason", None) != "end_turn":
+        return _unassessed(control, "Response incomplete or completion unknown")
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        data = {"verdict": "WARN", "findings": ["[response truncated — manual review required]"], "remediation": []}
+        if len(response.content) != 1 or not isinstance(getattr(response.content[0], "text", None), str):
+            raise ValueError("Expected one text response")
+        raw = response.content[0].text.strip()
+        fenced = re.fullmatch(r"```(?:json)?\s*([\s\S]*?)\s*```", raw)
+        if fenced:
+            raw = fenced.group(1)
+        data = json.loads(raw, object_pairs_hook=_unique_object,
+                          parse_constant=_bad_constant, parse_float=_finite_float)
+        if not isinstance(data, dict) or set(data) != {"verdict", "findings", "remediation"}:
+            raise ValueError("Invalid response fields")
+        if data["verdict"] not in ("PASS", "FAIL", "WARN", "N-A"):
+            raise ValueError("Invalid verdict")
+        if not isinstance(data["findings"], list) or not isinstance(data["remediation"], list):
+            raise ValueError("Expected lists")
+        if not all(isinstance(item, str) or (isinstance(item, dict) and item
+                   and all(isinstance(v, str) for v in item.values())) for item in data["findings"]):
+            raise ValueError("Invalid finding value")
+        if not all(isinstance(item, str) for item in data["remediation"]):
+            raise ValueError("Invalid remediation value")
+    except (ValueError, TypeError, AttributeError):
+        return _unassessed(control, "Invalid or ambiguous model response")
 
-    verdict = data.get("verdict", "N-A")
+    verdict = data["verdict"]
     findings = [_finding_text(f) for f in data.get("findings", [])]
     if control.id in NEVER_NA and verdict == "N-A":
         verdict = "WARN"
@@ -222,6 +271,8 @@ def assess_all(
     sources: dict[str, str] | None = None,
 ) -> list[Assessment]:
     """Assess all controls in parallel. on_result(assessment) called as each completes."""
+    if not controls or len({ctrl.id for ctrl in controls}) != len(controls):
+        raise ValueError("Controls must be non-empty and uniquely identified")
     results: dict[str, Assessment] = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:

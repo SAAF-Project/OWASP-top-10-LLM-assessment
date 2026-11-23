@@ -6,3 +6,9 @@ SAAF-Project/
 reports/
 *.egg-info/
 .env
+
+.venv/
+.pytest_cache/
+build/
+dist/
+test-results.xml

@@ -1,6 +1,56 @@
 # OWASP Top 10 LLM Assessment
 
-Agent that assesses other agents for compliance with the OWASP Top 10 for LLM Applications (2025 edition). Part of the [SAAF Project](https://github.com/SAAF-Project).
+Tools that prepare draft source reviews mapped to the OWASP Top 10 for LLM Applications (2025 edition). A report is not proof of compliance or deployed security. Part of the [SAAF Project](https://github.com/SAAF-Project).
+
+
+## Current maintenance scope and offline checks
+
+The tested component is `llm-owasp/owasp_llm_audit`. Other reviewers, Flask portals,
+prototypes and the compliance-agent copy remain separate implementations; their
+runtime or security is not established by this CI. There is no accepted named
+maintainer or root repository licence. Existing contributors and documents remain
+in history; no licence or owner assignment is inferred.
+
+From the repository root, using Python 3.11/3.12 in an isolated environment:
+
+```sh
+python -m pip install --require-hashes -r requirements-ci.txt
+python -m pip install --no-deps --no-build-isolation ./llm-owasp
+python -m pip check
+python -m pytest llm-owasp/tests -q
+python scripts/smoke_pipeline.py
+```
+
+The smoke test uses an installed wheel outside the checkout, synthetic input and
+`--dry-run`. A preview is marked **SYNTHETIC PREVIEW — NOT AN ASSESSMENT** and exits
+3, including when its synthetic verdict happens to be PASS. No key is required.
+CI installs packages over the network; the tests prohibit provider/network calls.
+The existing dependency ranges remain for ordinary installation; the exact tested
+pipeline/build dependency set is separately hash-locked in `requirements-ci.txt`.
+
+Pipeline changes preserve the old launcher (`python llm-owasp/cli.py`) and repair
+the installed `owasp-llm-audit` and `python -m owasp_llm_audit` entrypoints. Input is
+read once for both model material and citation lookup. Duplicate basenames retain
+distinct relative paths. Over-limit, unreadable, symlinked, invalid UTF-8 or wholly
+empty selected input fails before constructing a provider client. The collector
+skips `.git`, `.venv`, `venv`, `node_modules`, `__pycache__` and `reports`; filters
+and supported extensions define the assessed scope, not whole-repository coverage.
+Use a stable real path without symlink components.
+
+A missing/invalid verdict, malformed or ambiguous JSON, incomplete completion or
+provider failure yields `NOT_ASSESSED` and exit 3. Known FAIL (or WARN with
+`--strict`) exits 2; valid proposed outcomes otherwise exit 0. Exit 0 is pipeline
+execution, not a human approval or vulnerability evaluation. Consumers must handle
+the new status. Reports are drafts; a previous file surviving input failure is
+historical and must not be accepted as fresh evidence. Model/source semantic
+correctness, budget limits, region/retention and an authenticated review workflow
+remain unassessed. See [SECURITY.md](SECURITY.md) and [criteria](AUDIT-CRITERIA.md).
+
+PR #14's original standards contribution is retained and extended. Draft provider
+PR #7 is not included: it changes multiple tool paths and needs its own design,
+compatibility and provider validation. PR #4's bytecode-removal effect is already
+present on main; that PR remains open for its maintainer to reconcile. No repository
+consolidation or archive decision is performed here.
 
 ## Repository structure
 

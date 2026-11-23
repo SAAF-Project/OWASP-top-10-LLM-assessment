@@ -1,0 +1,6 @@
+# Tested audit-pipeline environment; optional Flask/doc reviewer apps are separate.
+anthropic==1.15.0
+pytest==8.4.2
+jsonschema==4.26.0
+PyYAML==6.0.2
+hatchling==1.29.0

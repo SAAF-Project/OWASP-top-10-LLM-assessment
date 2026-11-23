@@ -11,5 +11,5 @@ dependencies = [
 owasp-llm-audit = "owasp_llm_audit.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.29.0"]
 build-backend = "hatchling.build"

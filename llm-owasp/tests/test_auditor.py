@@ -20,6 +20,7 @@ def _mock_client(verdict="PASS", findings=None, remediation=None):
         "remediation": remediation or [],
     })
     msg = MagicMock()
+    msg.stop_reason = "end_turn"
     msg.content = [MagicMock(text=payload)]
     client = MagicMock()
     client.messages.create.return_value = msg
@@ -47,6 +48,7 @@ def test_call_handles_markdown_fenced_json():
     from unittest.mock import MagicMock
     payload = '```json\n{"verdict": "WARN", "findings": [], "remediation": []}\n```'
     msg = MagicMock()
+    msg.stop_reason = "end_turn"
     msg.content = [MagicMock(text=payload)]
     client = MagicMock()
     client.messages.create.return_value = msg
@@ -56,18 +58,20 @@ def test_call_handles_markdown_fenced_json():
 
 def test_call_handles_truncated_json():
     msg = MagicMock()
+    msg.stop_reason = "end_turn"
     msg.content = [MagicMock(text='{"verdict": "FAIL", "findings": ["truncated')]
     client = MagicMock()
     client.messages.create.return_value = msg
     result = _call(client, MATERIAL, CTRL)
-    assert result.verdict == "WARN"
-    assert "truncated" in result.findings[0].lower()
+    assert result.verdict == "NOT_ASSESSED"
+    assert result.assessment_error
 
 
 def test_call_retries_on_rate_limit():
     import anthropic
     client = MagicMock()
     good_msg = MagicMock()
+    good_msg.stop_reason = "end_turn"
     good_msg.content = [MagicMock(text='{"verdict": "PASS", "findings": [], "remediation": []}')]
     rate_err = anthropic.RateLimitError.__new__(anthropic.RateLimitError)
     rate_err.response = MagicMock()
@@ -153,11 +157,11 @@ def test_verify_findings_flags_out_of_range():
     assert "outside the file" in out[0]
 
 
-def test_verify_findings_ignores_unsubmitted_files():
+def test_verify_findings_flags_unsubmitted_files():
     from owasp_llm_audit.auditor import verify_findings
     out, checked = verify_findings(["os.path:3 is fine"], SRC)
     assert checked == 0
-    assert out == ["os.path:3 is fine"]
+    assert "citation unverified" in out[0]
 
 
 def test_call_flattens_non_string_findings():
