@@ -117,7 +117,9 @@ def verify_findings(findings: list[str], sources: dict[str, str]) -> tuple[list[
         for m in _CITE_RE.finditer(finding):
             cited_name = m.group(1).replace("\\", "/")
             candidates = aliases.get(Path(cited_name).name, [])
-            name = cited_name if cited_name in sources else (candidates[0] if len(candidates) == 1 else cited_name)
+            name = cited_name
+            if cited_name not in sources and "/" not in cited_name and len(candidates) == 1:
+                name = candidates[0]  # compatibility only for an unambiguous bare name
             src = lines_by_name.get(name)
             if src is None:
                 problems.append("source is absent or ambiguous")

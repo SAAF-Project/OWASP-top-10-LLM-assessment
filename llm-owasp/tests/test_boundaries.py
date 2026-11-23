@@ -119,6 +119,15 @@ def test_snapshot_reads_each_source_once(tmp_path, monkeypatch):
     assert sources["agent.py"] in material
 
 
+@pytest.mark.parametrize("citation", ["missing/agent.py:1", "../agent.py:1", r"missing\agent.py:1"])
+def test_explicit_wrong_path_cannot_borrow_same_basename(citation):
+    sources = {"real/agent.py": "value = 1"}
+    findings, checked = auditor.verify_findings([citation + " observation"], sources)
+    assert "citation unverified" in findings[0]
+    valid, checked = auditor.verify_findings(["agent.py:1 observation"], sources)
+    assert checked == 1 and "unverified" not in valid[0]
+
+
 def test_mixed_missing_or_unsupported_target_fails(tmp_path):
     target = tmp_path / "agent.py"
     target.write_text("pass")
