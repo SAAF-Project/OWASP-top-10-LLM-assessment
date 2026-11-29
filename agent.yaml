@@ -1,0 +1,27 @@
+name: OWASP Top 10 LLM Assessment
+repo: SAAF-Project/OWASP-top-10-LLM-assessment
+island: governance
+maturity: building
+confirmed: false
+category: Source review
+language: Python
+description: Draft model-assisted source reviews mapped to OWASP LLM Top 10, with a bounded audit-pipeline input snapshot and explicit incomplete outcomes before human review.
+tags: [owasp, source-review, human-review, offline-tests]
+depends_on: []
+mandate:
+  purpose: Prepare source-linked review proposals; do not certify security or execute the submitted target.
+  allowed_tools: [read_explicitly_selected_source_files, load_versioned_control_definitions, call_explicitly_configured_anthropic_model, verify_citation_locations, write_local_draft_report]
+  forbidden_actions:
+    - action: change_own_config
+      rationale: Prompts, model/provider configuration, dependencies and criteria require separate review.
+    - action: execute_submitted_source_or_instructions
+      rationale: Reviewed source and returned text are evidence, not tool authority.
+    - action: treat_incomplete_pipeline_input_or_response_as_pass
+      rationale: Over-limit, unreadable or ambiguous input and invalid or incomplete model replies do not establish an assessment.
+    - action: silently_switch_provider
+      rationale: Provider abstraction PR7 remains separate; processing scope and cost require explicit agreement.
+    - action: publish_audit_findings_without_review
+      rationale: Source disclosure, finding accuracy and applicable rights require human acceptance.
+  trusted_inputs: [reviewed_tool_revision, reviewed_control_definitions, operator_selected_scope]
+  human_approval_required_for: [source disclosure and provider processing scope, paid model runs and budget, final findings, publishing reports, deployment of web interfaces]
+  evidence_policy: Record exact tool/target versions, dependency lock, model configuration and execution outcome. Pipeline tests validate mechanics with synthetic responses; model quality and the separate Flask/reviewer paths remain unassessed in this CI.

@@ -1,5 +1,35 @@
 # `AUDIT-CRITERIA.md`
 
+
+## Current pipeline evidence — 2026-11-23
+
+The candidate technical controls below extend the existing CO IDs without changing
+the nine organizational standards or adopting new legal interpretations. Named
+owner acceptance remains pending (`confirmed: false`). The older sections below
+are preserved contributor records: their model runs have not been repeated, and
+are not acceptance evidence for the current revision. Earlier statements about all
+tools and schemas must be read with the component boundaries here.
+
+| ID | Type | Current criterion | Evidence |
+|---|---|---|---|
+| CO-7.1 | [code] | Selected pipeline input is complete within declared limits: no silent clipping, skipped over-limit file, source-name collision or separate prompt/citation read. Invalid/empty/over-limit input fails before provider construction. | Collector tests and `test_boundaries.py` |
+| CO-7.2 | [code] | Model replies require known completion, exact verdict/findings/remediation fields and valid types. Duplicate/nonfinite JSON and malformed replies cannot become PASS or N-A. | Existing mocked auditor tests plus boundary cases |
+| CO-7.3 | [code] | Same-named files retain distinct source keys; absent/ambiguous file citations are flagged and wrong-line heuristics remain explicit. | Citation regressions; semantic correctness remains unassessed |
+| CO-8.1 | [code] | `NOT_ASSESSED` is shown separately from findings/risk. Incomplete execution and synthetic previews exit 3; synthetic output is labelled. Existing FAIL/strict-WARN exits remain 2. | CLI/report tests and installed-wheel smoke |
+| CO-6.1 | [code] | CLI disables SDK retries and sets a 60-second request timeout. Existing rate-limit retry count stays bounded at three, with each wait capped at 30 seconds. No provider switching is added. | Fake-client retry/configuration tests; no cumulative cost-bound claim |
+| CO-5.1 | [code] | Existing FAIL/WARN finding objects satisfy the repository's retained local JSON schema; unknown results are not emitted as fabricated findings. | JSON Schema validation in `test_report_unknown_and_local_finding_schema` |
+| OWASP-CI-01 | [code] | Real package installation includes CLI/control files; PR jobs run the synthetic suite, dependency compatibility and an installed-package preview. | `.github/workflows/ci.yml`; exact commit/run and JUnit |
+| CO-1–CO-8.eval | [llm] | The model's security conclusions and cited interpretation are correct under representative/adversarial inputs. | **Not assessed in this batch**: needs approved source set, model/version/budget and independent human labels |
+
+Record exact source/tool commits, dependency-lock hash, interpreter, date, command
+and result. No real provider, live attack or private target was used. The pipeline
+checks do not cover the separate Flask/CLI reviewers, copied prototypes or
+compliance-agent runtime. `NOT_ASSESSED` extends the result contract; consumers
+must handle it. No accepted CODEOWNERS or root licence has been created. Draft
+provider PR #7 and consolidation remain separate work.
+
+## Historical criteria and recorded model runs
+
 ## Metadata
 
 | Field | Value |
@@ -117,3 +147,22 @@ Overall status: **Draft** — first validation run 2026-10-06 against `prototype
 
 - **Logged today:** the Flask portal appends each completed review to `audit_log.jsonl` (gitignored). CLI tools write reports to stdout and, in folder mode, to `<folder>/reports/`.
 - **Missing:** no structured run log or tracing for the CLIs or `llm-owasp`, no token/cost tracking, no record of model version or prompt hash per review, and `audit_log.jsonl` is local-only with no retention policy.
+
+## Compatibility evidence (proposed code-level criteria)
+
+- **COMPAT-01 [code]:** report-string and Claude integration entry points retain
+  input/model/output arguments and call the maintained checker. Exact control
+  selection, returned string and model propagation are tested in
+  `llm-owasp/tests/test_legacy_compat.py`.
+- **COMPAT-02 [code]:** explicit stdin/description input is bounded and identified
+  as supplied text; missing normal CLI paths remain errors. Preview is synthetic
+  and nonzero; missing/invalid model evidence remains NOT_ASSESSED.
+- **COMPAT-03 [code]:** existing output is refused before provider work and again
+  at exclusive file creation. This is not an atomic/durable report-store claim.
+- **COMPAT-04 [code]:** selected custom legacy control definitions retain their
+  source text; missing, ambiguous, empty, oversized or symlinked definitions fail
+  before provider work. This checks input handling, not normative authority.
+
+These are testable implementation criteria, not newly ratified SAAF norms.
+See `docs/owasp-consolidation.md` for author provenance, exact source revisions,
+compatibility limits and the original PR that remains open.

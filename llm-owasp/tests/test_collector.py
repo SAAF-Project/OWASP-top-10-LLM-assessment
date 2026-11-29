@@ -61,16 +61,15 @@ def test_collect_multi_target(tmp_path):
     assert "b.py" in result
 
 
-def test_collect_skips_oversized_files(tmp_path, monkeypatch):
-    """Oversized files are skipped; smaller files after them are still included."""
+def test_collect_rejects_incomplete_oversized_scope(tmp_path, monkeypatch):
+    """A partial input must not be presented as a complete successful scan."""
     import owasp_llm_audit.collector as mod
     # Set a tiny total limit so the big file fills the budget
     monkeypatch.setattr(mod, "TOTAL_LIMIT", 100)
     _write(tmp_path, "aaa_big.py", "x" * 200)   # sorted first, exceeds limit
     _write(tmp_path, "zzz_small.py", "# hi")    # sorted after; should still appear
-    result = mod.collect(str(tmp_path))
-    assert "zzz_small.py" in result
-    assert "skipped" in result.lower()
+    with pytest.raises(ValueError, match="total limit"):
+        mod.collect(str(tmp_path))
 
 
 def test_collect_unsupported_extension_ignored(tmp_path):

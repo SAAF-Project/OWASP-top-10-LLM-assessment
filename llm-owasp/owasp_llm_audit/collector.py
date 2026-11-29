@@ -1,88 +1,127 @@
-"""Collect and normalise audit material from one or more paths (files or directories)."""
+"""Collect one bounded, complete snapshot of explicitly selected audit material."""
 from __future__ import annotations
+
 import fnmatch
 import os
 from pathlib import Path
 
 SUPPORTED = {".py", ".js", ".ts", ".json", ".yaml", ".yml", ".txt", ".md"}
-FILE_LIMIT = 50 * 1024       # 50 KB per file
-TOTAL_LIMIT = 500 * 1024     # 500 KB total
+FILE_LIMIT = 50 * 1024
+TOTAL_LIMIT = 500 * 1024
+SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "reports"}
+
+
+def _check_path(path: Path) -> None:
+    if any(p.is_symlink() for p in (path.absolute(), *path.absolute().parents)):
+        raise ValueError("Symlinked input is not supported; select a stable regular copy")
 
 
 def _gather(path: Path, filter_glob: str | None) -> list[Path]:
-    """Recursively gather supported files under path, optionally filtered by glob."""
-    files: list[Path] = []
+    """Gather supported files without following symlinks or ignoring read failures."""
+    _check_path(path)
     if path.is_file():
-        if path.suffix.lower() in SUPPORTED:
-            files.append(path)
-    else:
-        for root, _, names in os.walk(path):
-            for name in names:
-                fp = Path(root) / name
-                if fp.suffix.lower() not in SUPPORTED:
-                    continue
-                if filter_glob and not fnmatch.fnmatch(fp.name, filter_glob):
-                    continue
-                files.append(fp)
+        return [path] if path.suffix.lower() in SUPPORTED else []
+    if not path.is_dir():
+        raise ValueError("Input must be a regular file or directory")
+    files = []
+
+    def fail(error):
+        raise error
+
+    for root, dirs, names in os.walk(path, followlinks=False, onerror=fail):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for name in dirs:
+            _check_path(Path(root) / name)
+        for name in sorted(names):
+            fp = Path(root) / name
+            if fp.suffix.lower() not in SUPPORTED:
+                continue
+            if filter_glob and not fnmatch.fnmatch(fp.name, filter_glob):
+                continue
+            _check_path(fp)
+            if not fp.is_file():
+                raise ValueError("Supported input must be a regular file")
+            files.append(fp)
     return files
 
 
 def number_lines(text: str) -> str:
-    """Prefix each line with its 1-based number (`N| `) so the model cites real lines."""
     return "\n".join(f"{i}| {line}" for i, line in enumerate(text.splitlines(), 1))
 
 
 def _resolve(targets: str | list[str], filter_glob: str | None) -> list[Path]:
     if isinstance(targets, str):
         targets = [targets]
-
-    files: list[Path] = []
-    for t in targets:
-        path = Path(t)
+    files = []
+    for target in targets:
+        path = Path(target).absolute()
+        _check_path(path)
         if not path.exists():
-            raise FileNotFoundError(f"Target not found: {t}")
-        files.extend(_gather(path, filter_glob))
-
+            raise FileNotFoundError("Selected target does not exist")
+        selected = _gather(path, filter_glob)
+        if not selected:
+            raise ValueError("No supported files found in a selected target")
+        files.extend(selected)
     if not files:
-        raise ValueError(f"No supported files found in: {targets} (filter={filter_glob!r})")
+        raise ValueError("No supported files found")
     return sorted(set(files))
 
 
 def _read(fp: Path) -> str:
-    return fp.read_bytes()[:FILE_LIMIT].decode("utf-8", errors="replace")
+    _check_path(fp)
+    if not fp.is_file():
+        raise ValueError("Input must remain a regular file")
+    with fp.open("rb") as source:
+        data = source.read(FILE_LIMIT + 1)
+    if len(data) > FILE_LIMIT:
+        raise ValueError("Input exceeds the per-file limit; narrow the selected scope")
+    return data.decode("utf-8")
+
+
+def collect_snapshot(targets: str | list[str], filter_glob: str | None = None) -> tuple[str, dict[str, str]]:
+    """Return model material and citation sources from the same complete bounded reads.
+
+    Unique basenames retain their historical labels; collisions use distinct paths
+    relative to the common input parent. No file is silently clipped or omitted.
+    """
+    files = _resolve(targets, filter_glob)
+    common = Path(os.path.commonpath([str(fp.parent) for fp in files]))
+    counts = {fp.name: sum(other.name == fp.name for other in files) for fp in files}
+    sources = {}
+    parts = []
+    total = 0
+    for fp in files:
+        label = fp.name if counts[fp.name] == 1 else fp.relative_to(common).as_posix()
+        if label in sources:
+            raise ValueError("Ambiguous source identity")
+        text = _read(fp)
+        chunk = f"### {label}\n```\n{number_lines(text)}\n```\n"
+        total += len(chunk.encode("utf-8")) + (1 if parts else 0)
+        if total > TOTAL_LIMIT:
+            raise ValueError("Input exceeds the total limit; narrow the selected scope")
+        sources[label] = text
+        parts.append(chunk)
+    if not any(text.strip() for text in sources.values()):
+        raise ValueError("Selected files contain no audit material")
+    return "\n".join(parts), sources
 
 
 def collect_sources(targets: str | list[str], filter_glob: str | None = None) -> dict[str, str]:
-    """Return {filename: text} exactly as sent to the model (before line numbering).
-
-    Used to verify the file:line citations in the assessments. Files that share a name
-    in different directories collide; the last one wins.
-    """
-    return {fp.name: _read(fp) for fp in _resolve(targets, filter_glob)}
+    return collect_snapshot(targets, filter_glob)[1]
 
 
 def collect(targets: str | list[str], filter_glob: str | None = None) -> str:
-    """Return normalised audit material from one or more paths.
+    return collect_snapshot(targets, filter_glob)[0]
 
-    targets: a single path string or a list of path strings (files or directories).
-    filter_glob: optional filename glob (e.g. 'frank-van-dissel-uc*.md') applied
-                 when walking directories — avoids the need to copy files to a temp folder.
 
-    Every file is emitted with each line prefixed by its line number (`N| `).
-    """
-    parts: list[str] = []
-    skipped: list[str] = []
-    total = 0
-    for fp in _resolve(targets, filter_glob):
-        chunk = f"### {fp.name}\n```\n{number_lines(_read(fp))}\n```\n"
-        if total + len(chunk) > TOTAL_LIMIT:
-            # Fix 6: skip oversized file and continue with remaining files
-            skipped.append(fp.name)
-            continue
-        parts.append(chunk)
-        total += len(chunk)
-
-    if skipped:
-        parts.append(f"### [skipped — total limit reached: {', '.join(skipped)}]\n")
-
-    return "\n".join(parts)
+def collect_text_snapshot(text: str) -> tuple[str, dict[str, str]]:
+    """Explicit description/stdin input, labelled as supplied text rather than code."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("No description material supplied")
+    if len(text.encode("utf-8")) > FILE_LIMIT:
+        raise ValueError("Description exceeds the per-file limit")
+    label = "provided-description.txt"
+    material = f"### {label} (supplied description, not verified repository source)\n```\n{number_lines(text)}\n```\n"
+    if len(material.encode("utf-8")) > TOTAL_LIMIT:
+        raise ValueError("Numbered description exceeds the total limit")
+    return material, {label: text}

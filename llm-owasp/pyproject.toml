@@ -1,6 +1,6 @@
 [project]
 name = "owasp-llm-audit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Audit AI agents against the OWASP LLM Top 10 (2025)"
 requires-python = ">=3.11"
 dependencies = [
@@ -11,5 +11,5 @@ dependencies = [
 owasp-llm-audit = "owasp_llm_audit.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.29.0"]
 build-backend = "hatchling.build"

@@ -4,16 +4,20 @@ import json
 from datetime import date
 from .auditor import Assessment
 
-VERDICT_ICON = {"PASS": "✅", "FAIL": "❌", "WARN": "⚠️", "N-A": "➖"}
-VERDICT_RISK = {"FAIL": "High", "WARN": "Medium", "PASS": "Low", "N-A": "Informational"}
+VERDICT_ICON = {"PASS": "✅", "FAIL": "❌", "WARN": "⚠️", "N-A": "➖", "NOT_ASSESSED": "❔"}
+VERDICT_RISK = {"FAIL": "High", "WARN": "Medium", "PASS": "Low", "N-A": "Informational", "NOT_ASSESSED": "Not assessed"}
 
 
 def format_report(target: str, assessments: list[Assessment]) -> str:
+    if not assessments or any(a.verdict not in VERDICT_ICON for a in assessments):
+        raise ValueError("Report requires recognised assessment outcomes")
     lines: list[str] = []
     lines.append(f"# OWASP LLM Top 10 Audit Report")
     lines.append(f"\n**Target:** `{target}`  ")
     lines.append(f"**Date:** {date.today().isoformat()}  ")
     lines.append(f"**Standard:** OWASP Top 10 for LLM Applications (2025 edition)  \n")
+
+    lines.append("**Draft model assessment: human review required. Missing evidence is not a pass.**\n")
 
     # Scorecard table
     lines.append("## Scorecard\n")
@@ -28,7 +32,7 @@ def format_report(target: str, assessments: list[Assessment]) -> str:
     counts = {v: sum(1 for a in assessments if a.verdict == v) for v in VERDICT_ICON}
     lines.append(
         f"**Summary:** {counts['FAIL']} FAIL · {counts['WARN']} WARN · "
-        f"{counts['PASS']} PASS · {counts['N-A']} N/A\n"
+        f"{counts['PASS']} PASS · {counts['N-A']} N/A · {counts['NOT_ASSESSED']} NOT ASSESSED\n"
     )
 
     # Per-control detail
@@ -39,6 +43,8 @@ def format_report(target: str, assessments: list[Assessment]) -> str:
         lines.append(f"### {a.control_id} — {a.control_name} {icon}\n")
         lines.append(f"**Verdict:** {a.verdict}  ")
         lines.append(f"**Risk rating:** {VERDICT_RISK.get(a.verdict, 'Informational')}\n")
+        if a.assessment_error:
+            lines.append(f"**Assessment error:** {a.assessment_error}\n")
         if a.findings:
             lines.append("**Findings:**")
             for f in a.findings:
