@@ -147,3 +147,21 @@ Overall status: **Draft** — first validation run 2026-10-06 against `prototype
 
 - **Logged today:** the Flask portal appends each completed review to `audit_log.jsonl` (gitignored). CLI tools write reports to stdout and, in folder mode, to `<folder>/reports/`.
 - **Missing:** no structured run log or tracing for the CLIs or `llm-owasp`, no token/cost tracking, no record of model version or prompt hash per review, and `audit_log.jsonl` is local-only with no retention policy.
+
+## Compatibility evidence (proposed code-level criteria)
+
+- **COMPAT-01 [code]:** report-string and Claude integration entry points retain
+  input/model/output arguments and call the maintained checker. Exact control
+  selection, returned string and model propagation are tested in
+  `llm-owasp/tests/test_legacy_compat.py`.
+- **COMPAT-02 [code]:** explicit stdin/description input is bounded and identified
+  as supplied text; missing normal CLI paths remain errors. Preview is synthetic
+  and nonzero; missing/invalid model evidence remains NOT_ASSESSED.
+- **COMPAT-03 [code]:** existing output is refused before provider work and again
+  at exclusive file creation. This is not an atomic/durable report-store claim.
+- **COMPAT-04 [code]:** unsupported custom legacy control directories fail
+  explicitly; unreviewed definitions are not silently replaced.
+
+These are testable implementation criteria, not newly ratified SAAF norms.
+See `docs/owasp-consolidation.md` for author provenance, exact source revisions,
+compatibility limits and the original PR that remains open.

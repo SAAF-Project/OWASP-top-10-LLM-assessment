@@ -20,9 +20,9 @@ import threading
 from pathlib import Path
 
 import anthropic
-from owasp_llm_audit.collector import collect_snapshot
+from owasp_llm_audit.collector import collect_snapshot, collect_text_snapshot, FILE_LIMIT
 from owasp_llm_audit.controls import load_controls, CONTROL_IDS
-from owasp_llm_audit.auditor import Assessment, assess, assess_all
+from owasp_llm_audit.auditor import Assessment, assess, assess_all, MODEL
 from owasp_llm_audit.report import format_report
 
 _print_lock = threading.Lock()
@@ -77,17 +77,36 @@ def main(argv=None) -> int:
                         help="Exit non-zero on WARN as well as FAIL (useful for CI)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Skip API calls and generate a synthetic report")
+    parser.add_argument("--text", action="store_true", help="Treat the single target argument as a description")
+    parser.add_argument("--model", default=MODEL, help="Explicit model identifier; no provider/model fallback")
     args = parser.parse_args(argv)
+    if (args.text or "-" in args.target) and (len(args.target) != 1 or args.filter):
+        parser.error("Description/stdin input requires one target and no filename filter")
+    if not args.model.strip():
+        parser.error("Model identifier must not be empty")
 
     if not args.dry_run and not os.environ.get("ANTHROPIC_API_KEY"):
         print("ERROR: ANTHROPIC_API_KEY is not set.", file=sys.stderr)
+        return 3
+
+    out_path = Path(args.output) if args.output else (
+        Path("description_owasp_audit.md") if args.text or args.target == ["-"]
+        else _default_output(args.target, args.filter)
+    )
+    if out_path.exists() or out_path.is_symlink():
+        print("Output already exists; choose a new path to preserve evidence.", file=sys.stderr)
         return 3
 
     label = ", ".join(args.target) + (f" [filter={args.filter}]" if args.filter else "")
 
     print(f"[1/4] Collecting audit material from: {label}")
     try:
-        material, sources = collect_snapshot(args.target, filter_glob=args.filter)
+        if args.text or args.target == ["-"]:
+            text = args.target[0] if args.text else sys.stdin.read(FILE_LIMIT + 1)
+            material, sources = collect_text_snapshot(text)
+            label = "Supplied description (not verified repository source)"
+        else:
+            material, sources = collect_snapshot(args.target, filter_glob=args.filter)
     except (OSError, UnicodeError, ValueError):
         print("Input not assessed: invalid, incomplete or over the declared size limits.", file=sys.stderr)
         return 3
@@ -109,21 +128,25 @@ def main(argv=None) -> int:
         client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=0, timeout=60.0)
         if args.control:
             # Single control — no need for thread pool
-            a = assess(material, controls[0], client, sources=sources)
+            a = assess(material, controls[0], client, sources=sources, model=args.model)
             _on_result(a)
             assessments = [a]
         else:
             # Fix 5: max_workers=2 to avoid hammering rate limits with large material
             assessments = assess_all(material, controls, client, on_result=_on_result, max_workers=2,
-                                  sources=sources)
+                                  sources=sources, model=args.model)
 
     print("[4/4] Generating report")
     # Fix 4: sensible default output path
-    out_path = Path(args.output) if args.output else _default_output(args.target, args.filter)
     report_text = format_report(label, assessments)
     if args.dry_run:
         report_text = "# SYNTHETIC PREVIEW — NOT AN ASSESSMENT\n\n" + report_text
-    out_path.write_text(report_text, encoding="utf-8")
+    try:
+        with out_path.open("x", encoding="utf-8") as output:
+            output.write(report_text)
+    except OSError:
+        print("Output could not be created; no completed report published.", file=sys.stderr)
+        return 3
     print(f"      Saved: {out_path.resolve()}")
 
     counts = {v: sum(1 for a in assessments if a.verdict == v)

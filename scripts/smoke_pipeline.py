@@ -23,4 +23,15 @@ with tempfile.TemporaryDirectory() as directory:
     console = Path(sys.executable).with_name("owasp-llm-audit" + (".exe" if os.name == "nt" else ""))
     result = subprocess.run([str(console), "--help"], cwd=root, env=env, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
+    compatibility = subprocess.run([sys.executable, "-I", "-c",
+        "from owasp_llm_audit import run_audit; from owasp_llm_audit.claude_code import slash_audit, subagent_audit; "
+        "report=run_audit('Synthetic description', dry_run=True, control_id='LLM01'); "
+        "assert isinstance(report,str) and 'NOT_ASSESSED' in report"],
+        cwd=root, env=env, capture_output=True, text=True, timeout=20)
+    assert compatibility.returncode == 0, compatibility.stderr
+    stdin_output = root / "stdin-preview.md"
+    stdin_result = subprocess.run([sys.executable, "-I", "-m", "owasp_llm_audit", "-",
+        "--dry-run", "--output", str(stdin_output)], input="Synthetic supplied description",
+        cwd=root, env=env, capture_output=True, text=True, timeout=20)
+    assert stdin_result.returncode == 3 and "Supplied description" in stdin_output.read_text()
 print("Installed module/console CLI and bundled control definitions work; synthetic preview exits 3.")

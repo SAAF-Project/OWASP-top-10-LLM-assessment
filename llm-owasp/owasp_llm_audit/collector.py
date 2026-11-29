@@ -112,3 +112,16 @@ def collect_sources(targets: str | list[str], filter_glob: str | None = None) ->
 
 def collect(targets: str | list[str], filter_glob: str | None = None) -> str:
     return collect_snapshot(targets, filter_glob)[0]
+
+
+def collect_text_snapshot(text: str) -> tuple[str, dict[str, str]]:
+    """Explicit description/stdin input, labelled as supplied text rather than code."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("No description material supplied")
+    if len(text.encode("utf-8")) > FILE_LIMIT:
+        raise ValueError("Description exceeds the per-file limit")
+    label = "provided-description.txt"
+    material = f"### {label} (supplied description, not verified repository source)\n```\n{number_lines(text)}\n```\n"
+    if len(material.encode("utf-8")) > TOTAL_LIMIT:
+        raise ValueError("Numbered description exceeds the total limit")
+    return material, {label: text}

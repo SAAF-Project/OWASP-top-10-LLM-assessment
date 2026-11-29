@@ -166,7 +166,7 @@ def _finite_float(value):
 
 # Fix 2: client created once and passed in; assess() is pure
 def _call(client: anthropic.Anthropic, material: str, control: Control,
-          sources: dict[str, str] | None = None) -> Assessment:
+          sources: dict[str, str] | None = None, model: str = MODEL) -> Assessment:
     if not isinstance(material, str) or not material.strip():
         return _unassessed(control, "No audit material supplied")
     user_message = f"""\
@@ -188,7 +188,7 @@ Assess this agent against the control above. Return JSON only.
     for attempt in range(3):
         try:
             response = client.messages.create(
-                model=MODEL,
+                model=model,
                 max_tokens=2048,
                 system=SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user_message}],
@@ -255,12 +255,12 @@ Assess this agent against the control above. Return JSON only.
 
 
 def assess(material: str, control: Control, client: anthropic.Anthropic,
-           sources: dict[str, str] | None = None) -> Assessment:
+           sources: dict[str, str] | None = None, model: str = MODEL) -> Assessment:
     """Assess a single control. Client must be provided by the caller.
 
     sources: optional {filename: text} (see collector.collect_sources) used to verify citations.
     """
-    return _call(client, material, control, sources)
+    return _call(client, material, control, sources, model)
 
 
 # Fix 4: parallel assessment — run all 10 controls concurrently
@@ -271,6 +271,7 @@ def assess_all(
     on_result=None,
     max_workers: int = 5,
     sources: dict[str, str] | None = None,
+    model: str = MODEL,
 ) -> list[Assessment]:
     """Assess all controls in parallel. on_result(assessment) called as each completes."""
     if not controls or len({ctrl.id for ctrl in controls}) != len(controls):
@@ -278,7 +279,7 @@ def assess_all(
     results: dict[str, Assessment] = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = {pool.submit(_call, client, material, ctrl, sources): ctrl for ctrl in controls}
+        futures = {pool.submit(_call, client, material, ctrl, sources, model): ctrl for ctrl in controls}
         for future in as_completed(futures):
             a = future.result()
             results[a.control_id] = a
@@ -287,3 +288,10 @@ def assess_all(
 
     # Return in original control order
     return [results[ctrl.id] for ctrl in controls]
+
+
+def run_audit(target, docs_dir=None, model="claude-sonnet-4-6", output_path=None,
+              dry_run=False, control_id=None):
+    """Legacy report-string entry point; see the explicit compatibility contract."""
+    from .compat import run_audit as run_compatible
+    return run_compatible(target, docs_dir, model, output_path, dry_run, control_id)

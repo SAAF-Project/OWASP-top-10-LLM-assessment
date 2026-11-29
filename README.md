@@ -28,6 +28,13 @@ CI installs packages over the network; the tests prohibit provider/network calls
 The existing dependency ranges remain for ordinary installation; the exact tested
 pipeline/build dependency set is separately hash-locked in `requirements-ci.txt`.
 
+The 0.2.0 package also retains report-string `run_audit`, `slash_audit` and
+`subagent_audit` entry points, explicit text/stdin input and exact single-control
+selection. They share this pipeline's source, response and citation checks. See
+[the compatibility and provenance record](docs/owasp-consolidation.md) before
+replacing a legacy installation; custom legacy control directories remain blocked
+pending a reviewed mapping. Source review does not replace black-box testing.
+
 Pipeline changes preserve the old launcher (`python llm-owasp/cli.py`) and repair
 the installed `owasp-llm-audit` and `python -m owasp_llm_audit` entrypoints. Input is
 read once for both model material and citation lookup. Duplicate basenames retain
@@ -41,16 +48,16 @@ A missing/invalid verdict, malformed or ambiguous JSON, incomplete completion or
 provider failure yields `NOT_ASSESSED` and exit 3. Known FAIL (or WARN with
 `--strict`) exits 2; valid proposed outcomes otherwise exit 0. Exit 0 is pipeline
 execution, not a human approval or vulnerability evaluation. Consumers must handle
-the new status. Reports are drafts; a previous file surviving input failure is
-historical and must not be accepted as fresh evidence. Model/source semantic
+the new status. Reports are drafts. Existing output paths are refused to preserve prior evidence;
+a previous file surviving input failure is historical and must not be accepted as fresh evidence. Model/source semantic
 correctness, budget limits, region/retention and an authenticated review workflow
-remain unassessed. See [SECURITY.md](SECURITY.md) and [criteria](AUDIT-CRITERIA.md).
+remain unassessed. See the security notes below and [criteria](AUDIT-CRITERIA.md).
 
 PR #14's original standards contribution is retained and extended. Draft provider
 PR #7 is not included: it changes multiple tool paths and needs its own design,
 compatibility and provider validation. PR #4's bytecode-removal effect is already
-present on main; that PR remains open for its maintainer to reconcile. No repository
-consolidation or archive decision is performed here.
+present on main; that PR remains open for its maintainer to reconcile. This establishes the maintained pipeline and explicit compatibility surfaces;
+source histories and original PRs remain available. No repository is archived.
 
 ## Repository structure
 
@@ -194,3 +201,37 @@ The tools follow the SAAF command allowlist (`regulatory/guardrails/allowed-comm
 
 - [SAAF-Project/threewaysecurity](https://github.com/SAAF-Project/threewaysecurity) — parent repo with audit document reviewer and compliance agent
 - [SAAF-Project/SAAF-Project](https://github.com/SAAF-Project/SAAF-Project) — main SAAF monorepo
+
+## Security notes
+
+The [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md)
+applies, including its reporting routes and response commitments. These technical
+notes supplement that policy; repository owner and licence acceptance remain open.
+
+This repository contains several separate review tools. The new offline CI covers
+`llm-owasp/owasp_llm_audit`, not every Flask portal, copied prototype, provider
+extension or compliance-agent path. The pipeline reads source as data; it never
+imports or runs the reviewed target. A real assessment sends selected source to
+Anthropic. Do not submit confidential material without approving data scope,
+provider terms, region, retention and budget; those policies are not enforced here.
+
+The collector rejects selected symlinks, invalid UTF-8, empty material, read errors
+and oversized input. It limits individual files to 50 KiB and the numbered material
+to 500 KiB; excess input is not silently clipped. Known generated/dependency
+folders are excluded and filename filters limit scope. These checks assume a
+stable local copy, not an adversarial concurrent filesystem. Source selection is
+not secret detection. Reports and input paths may be sensitive: store them outside
+shared Git with appropriate access, retention and deletion controls.
+
+Model/provider failures and unknown completion are `NOT_ASSESSED`. SDK retries are
+disabled in the pipeline CLI; the existing rate-limit loop permits at most three
+attempts with waits capped at 30 seconds. Concurrent requests may already be in
+flight after an error. There is no total spend budget or durable request ledger;
+this is not an idempotent paid-run platform. Citation checks are limited location
+and quote heuristics, not independent validation of a vulnerability or mitigation.
+
+The separate Flask portals accept uploads and repository URLs and have their own
+remaining access/clone/output risks. Do not expose them as a production service
+based on this pipeline's CI. The provider abstraction in draft PR #7, and any
+consolidation with other repositories, require separate design/review. No endpoint
+is switched, no source history is removed and no live security testing is performed.
