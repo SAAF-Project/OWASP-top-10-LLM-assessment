@@ -32,8 +32,8 @@ The 0.2.0 package also retains report-string `run_audit`, `slash_audit` and
 `subagent_audit` entry points, explicit text/stdin input and exact single-control
 selection. They share this pipeline's source, response and citation checks. See
 [the compatibility and provenance record](docs/owasp-consolidation.md) before
-replacing a legacy installation; custom legacy control directories remain blocked
-pending a reviewed mapping. Source review does not replace black-box testing.
+replacing a legacy installation. Explicit custom control directories retain their
+selected text and reject missing, ambiguous or oversized definitions. Source review does not replace black-box testing.
 
 Pipeline changes preserve the old launcher (`python llm-owasp/cli.py`) and repair
 the installed `owasp-llm-audit` and `python -m owasp_llm_audit` entrypoints. Input is

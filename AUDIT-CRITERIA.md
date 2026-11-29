@@ -159,8 +159,9 @@ Overall status: **Draft** — first validation run 2026-10-06 against `prototype
   and nonzero; missing/invalid model evidence remains NOT_ASSESSED.
 - **COMPAT-03 [code]:** existing output is refused before provider work and again
   at exclusive file creation. This is not an atomic/durable report-store claim.
-- **COMPAT-04 [code]:** unsupported custom legacy control directories fail
-  explicitly; unreviewed definitions are not silently replaced.
+- **COMPAT-04 [code]:** selected custom legacy control definitions retain their
+  source text; missing, ambiguous, empty, oversized or symlinked definitions fail
+  before provider work. This checks input handling, not normative authority.
 
 These are testable implementation criteria, not newly ratified SAAF norms.
 See `docs/owasp-consolidation.md` for author provenance, exact source revisions,

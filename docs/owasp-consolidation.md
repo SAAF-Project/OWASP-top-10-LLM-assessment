@@ -38,7 +38,7 @@ arguments. No runtime downloads or automatic provider/model fallback are added.
 | CLI `-` / `--text` | Explicit stdin or description; bounded, nonempty UTF-8 text with numbered source identity. Normal path input still fails when missing. | Synthetic one-control CLI previews, exit 3 |
 | `--model` / API `model` | Exactly the selected identifier is sent. No fallback if unavailable. | Fake provider records the requested identifier |
 | Output report | New file only, including for previews; existing evidence is never overwritten. Markdown uses canonical NOT_ASSESSED outcomes. | Existing-output refusal before provider work |
-| Custom legacy `docs_dir` | Refused with an explicit error. The two control-document layouts are different; no unreviewed normative substitution. | Negative test; migration remains open for callers using custom definitions |
+| Custom legacy `docs_dir` | An explicit directory accepts exact LLM01.md or LLM01_Name.md definitions, retaining their text. Missing, ambiguous, empty, oversized or symlinked definitions are refused before provider work. | Fake provider verifies selected custom text; five negative cases |
 
 Legacy report formatting and the model's return JSON are not the new report
 contract. Callers must accept canonical Markdown and NOT_ASSESSED. CLI preview
@@ -60,9 +60,9 @@ outside the checkout. These use synthetic input and mocked providers only.
 Original control definitions, historical plans, report files and source history
 are retained. Repository-specific security notes use the inherited SAAF policy.
 
-The legacy single-control PR is not closed: its dry-run result and control-prefix
-selection need separate review, and custom control-directory migration is still
-open. Keep the legacy entry point and original PR accessible until every caller
+The legacy single-control PR is not closed: its original dry-run result and
+control-prefix selection need separate review. Tested compatibility in this
+package does not by itself merge that source contribution. Keep the legacy entry point and original PR accessible until every caller
 has an accepted destination. Rights and accepted ownership remain release gates;
 this work does not grant a licence or archive a repository.
 

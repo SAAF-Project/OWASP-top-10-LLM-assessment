@@ -14,17 +14,15 @@ from .controls import CONTROL_IDS, load_controls
 from .report import format_report
 
 
-def run_audit(target, docs_dir=None, model="claude-sonnet-4-6", output_path=None,
+def run_audit(target, docs_dir=None, model="claude-sonnet-4-20250514", output_path=None,
               dry_run=False, control_id=None):
     """Return canonical Markdown for an existing path or a supplied description.
 
     Legacy auto-detection is preserved: nonexistent paths are descriptions. New
     callers should use the explicit path/text CLI. Reports label description
     inputs accordingly, and NOT_ASSESSED is never replaced by a passing result.
-    Custom legacy control directories are refused, not silently substituted.
+    Explicit custom control directories retain their selected source text.
     """
-    if docs_dir is not None:
-        raise ValueError("Custom legacy control directories need a reviewed mapping; use packaged definitions.")
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Select an explicit non-empty model identifier")
     if not isinstance(target, str) or not target.strip():
@@ -45,7 +43,7 @@ def run_audit(target, docs_dir=None, model="claude-sonnet-4-6", output_path=None
     else:
         material, sources = collect_text_snapshot(target)
         label = "Supplied description (not verified repository source)"
-    controls = [c for c in load_controls() if selected is None or c.id == selected]
+    controls = load_controls(docs_dir, [selected] if selected else None)
     if dry_run:
         results = [Assessment(c.id, c.name, "NOT_ASSESSED", ["Synthetic preview only"], []) for c in controls]
     else:

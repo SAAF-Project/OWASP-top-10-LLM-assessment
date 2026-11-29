@@ -290,7 +290,7 @@ def assess_all(
     return [results[ctrl.id] for ctrl in controls]
 
 
-def run_audit(target, docs_dir=None, model="claude-sonnet-4-6", output_path=None,
+def run_audit(target, docs_dir=None, model="claude-sonnet-4-20250514", output_path=None,
               dry_run=False, control_id=None):
     """Legacy report-string entry point; see the explicit compatibility contract."""
     from .compat import run_audit as run_compatible
