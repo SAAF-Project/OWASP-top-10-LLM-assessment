@@ -15,14 +15,14 @@ VALID = '{"verdict":"PASS","findings":[],"remediation":[]}'
 CONTROL = Control("LLM01", "Synthetic control", "Synthetic definition")
 
 
-def fake_sdk(monkeypatch, *, text=VALID, finish="stop", count=1, **message_fields):
+def fake_sdk(monkeypatch, *, text=VALID, finish="stop", count=1, index=0, **message_fields):
     class FakeError(Exception):
         pass
     message = SimpleNamespace(role="assistant", content=text, tool_calls=None,
                               function_call=None, refusal=None)
     for key, value in message_fields.items():
         setattr(message, key, value)
-    response = SimpleNamespace(choices=[SimpleNamespace(index=0, finish_reason=finish, message=message)] * count)
+    response = SimpleNamespace(choices=[SimpleNamespace(index=index, finish_reason=finish, message=message)] * count)
     client = Mock()
     client.chat.completions.create.return_value = response
     sdk = SimpleNamespace(OpenAIError=FakeError, OpenAI=Mock(return_value=client),
@@ -37,15 +37,30 @@ def configured_openai(**overrides):
     return providers.resolve_config(**options)
 
 
-def test_default_anthropic_binding_ignores_ambient_routing_and_generic_key():
+def test_default_anthropic_binding_ignores_generic_routing_and_key():
     config = providers.resolve_config(env={
         "ANTHROPIC_API_KEY": "synthetic-native", "SAAF_LLM_API_KEY": "synthetic-other",
-        "ANTHROPIC_BASE_URL": "https://ignored.invalid", "SAAF_LLM_PROVIDER": "openai",
+        "SAAF_LLM_PROVIDER": "openai",
     })
     assert (config.provider, config.model, config.base_url, config.key_env) == (
         "anthropic", auditor.MODEL, "https://api.anthropic.com", "ANTHROPIC_API_KEY")
     assert config.api_key == "synthetic-native"
     assert "synthetic-native" not in repr(config)
+
+
+def test_legacy_endpoint_requires_explicit_choice():
+    env = {"ANTHROPIC_BASE_URL": "https://tenant.invalid", "ANTHROPIC_API_KEY": "synthetic-native"}
+    with pytest.raises(providers.ProviderConfigurationError, match="destination explicitly"):
+        providers.resolve_config(env=env)
+    config = providers.resolve_config(env=env, base_url="https://api.anthropic.com")
+    assert config.base_url == "https://api.anthropic.com"
+
+
+def test_anthropic_bearer_is_not_inherited_by_the_selected_sdk(monkeypatch):
+    cfg = providers.resolve_config(env={"ANTHROPIC_API_KEY": "synthetic-api-key"})
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "synthetic-bearer")
+    with pytest.raises(providers.ProviderConfigurationError, match="ambient Anthropic bearer token"):
+        providers.create_client(cfg)
 
 
 @pytest.mark.parametrize("options", [
@@ -98,6 +113,7 @@ def test_custom_endpoint_binds_only_the_explicit_key_and_transport(monkeypatch):
     {"count": 0}, {"count": 2}, {"content": None}, {"role": "tool"},
     {"tool_calls": ["synthetic tool marker"]}, {"refusal": "synthetic refusal"},
     {"function_call": "synthetic function marker"},
+    {"index": False}, {"tool_calls": {}}, {"function_call": {}}, {"refusal": False},
     {"text": '{"verdict":"FAIL","verdict":"PASS","findings":[],"remediation":[]}'},
     {"text": '{"verdict":"PASS","findings":[],"remediation":[],"extra":NaN}'},
     {"text": '{"verdict":"UNKNOWN","findings":[],"remediation":[]}'},

@@ -57,6 +57,9 @@ python cli.py agent.py --dry-run
 | `--base-url URL` | Explicit HTTPS API endpoint; defaults to the selected provider's official endpoint |
 | `--api-key-env NAME` | Credential variable name; mandatory for a custom endpoint, without native-key fallback |
 
+If a legacy provider SDK base URL is set, pass the intended destination with `--base-url`.
+Use an explicitly bound key and leave ambient SDK custom headers and Anthropic bearer credentials unset.
+
 ## Provider-selection candidate
 
 The maintained `owasp-llm-audit` console entry point, `python -m owasp_llm_audit`

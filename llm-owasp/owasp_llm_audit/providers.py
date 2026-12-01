@@ -42,6 +42,11 @@ def resolve_config(provider="anthropic", model=None, base_url=None, key_env=None
     if provider not in _DEFAULTS:
         raise ProviderConfigurationError("Unsupported provider")
     official, native_key = _DEFAULTS[provider]
+    sdk_prefix = provider.upper()
+    if base_url is None and env.get(f"{sdk_prefix}_BASE_URL", "").strip():
+        raise ProviderConfigurationError("Select the destination explicitly with --base-url")
+    if provider == "anthropic" and env.get("ANTHROPIC_AUTH_TOKEN"):
+        raise ProviderConfigurationError("Unset the ambient Anthropic bearer token to use an explicitly bound key")
     model = default_model if provider == "anthropic" and model is None else model
     if not isinstance(model, str) or not model.strip():
         raise ProviderConfigurationError("Select an explicit non-empty model for this provider")
@@ -65,7 +70,7 @@ def resolve_config(provider="anthropic", model=None, base_url=None, key_env=None
     key = env.get(key_env)
     if not isinstance(key, str) or not key or any(c.isspace() or ord(c) < 32 for c in key):
         raise ProviderConfigurationError("The selected credential environment variable is missing or invalid")
-    if env.get(f"{provider.upper()}_CUSTOM_HEADERS"):
+    if env.get(f"{sdk_prefix}_CUSTOM_HEADERS"):
         raise ProviderConfigurationError("Ambient SDK custom headers must be unset for explicit credential binding")
     return ProviderConfig(provider, model, endpoint, key_env, key)
 
@@ -94,10 +99,13 @@ class _OpenAIMessages:
             return incomplete
         choice = choices[0]
         message = getattr(choice, "message", None)
-        if (getattr(choice, "index", None) != 0 or getattr(choice, "finish_reason", None) != "stop"
+        index = getattr(choice, "index", None)
+        tools = getattr(message, "tool_calls", None)
+        if (type(index) is not int or index != 0 or getattr(choice, "finish_reason", None) != "stop"
                 or getattr(message, "role", None) != "assistant"
-                or getattr(message, "tool_calls", None) or getattr(message, "function_call", None)
-                or getattr(message, "refusal", None)
+                or (tools is not None and (not isinstance(tools, list) or tools))
+                or getattr(message, "function_call", None) is not None
+                or getattr(message, "refusal", None) is not None
                 or not isinstance(getattr(message, "content", None), str)):
             return incomplete
         return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(text=message.content)])
@@ -105,6 +113,10 @@ class _OpenAIMessages:
 
 def create_client(config: ProviderConfig):
     """Construct the selected SDK only; no request, auto-retry or redirect."""
+    if config.provider == "anthropic" and os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        raise ProviderConfigurationError("Unset the ambient Anthropic bearer token to use an explicitly bound key")
+    if os.environ.get(f"{config.provider.upper()}_CUSTOM_HEADERS"):
+        raise ProviderConfigurationError("Ambient SDK custom headers must be unset for explicit credential binding")
     try:
         sdk = importlib.import_module(config.provider)
     except ImportError:
