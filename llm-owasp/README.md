@@ -52,6 +52,41 @@ python cli.py agent.py --dry-run
 | `--control ID` | Assess a single control only (e.g. `LLM01`) |
 | `--strict` | Exit non-zero on WARN as well as FAIL (CI/CD) |
 | `--dry-run` | Skip API calls; generate synthetic report |
+| `--provider anthropic\|openai` | Canonical CLI only; defaults to Anthropic |
+| `--model ID` | Exact requested identifier; Anthropic retains its default, OpenAI requires a value |
+| `--base-url URL` | Explicit HTTPS API endpoint; defaults to the selected provider's official endpoint |
+| `--api-key-env NAME` | Credential variable name; mandatory for a custom endpoint, without native-key fallback |
+
+If a legacy provider SDK base URL is set, pass the intended destination with `--base-url`.
+Use an explicitly bound key and leave ambient SDK custom headers and Anthropic bearer credentials unset.
+
+## Provider-selection candidate
+
+The maintained `owasp-llm-audit` console entry point, `python -m owasp_llm_audit`
+and the compatibility launcher `python cli.py` share this provider selection.
+It ports huisman's draft PR #7 to the canonical package; it does not activate
+the historical reviewer/Flask tools. The legacy `run_audit` and Claude Code
+report-string adapters retain their existing Anthropic behavior and model defaults.
+
+Anthropic still defaults to `claude-opus-4-6` and `ANTHROPIC_API_KEY`. OpenAI needs
+an explicit model and uses `OPENAI_API_KEY` only at its official endpoint. A
+custom endpoint requires an explicitly selected credential variable. Ambient
+provider/base-URL variables and generic `SAAF_LLM_API_KEY` are not routing inputs;
+SDK custom-header variables must be unset. HTTPS, standard port, no URL credentials,
+query or fragment are required. The constructed CLI clients disable redirects,
+proxy-environment inheritance and SDK automatic retries. No fallback model or
+provider is chosen. Existing bounded Anthropic rate-limit handling is retained.
+
+The OpenAI adapter accepts only one completed visible assistant message without
+tool/function calls or a refusal. Its text goes through the same strict JSON,
+citation and NEVER_NA checks. An incomplete, ambiguous or failed response remains
+`NOT_ASSESSED`. Collection and source snapshots are unchanged.
+
+This candidate was exercised with deterministic fake SDKs only. The optional
+OpenAI SDK was not installed or verified; selecting it without that SDK fails
+closed with CLI exit 3. Dependency declarations are unchanged. A reviewed SDK
+environment and endpoint compatibility remain release requirements; these tests
+do not establish provider availability, model accuracy or permission to send data.
 
 ## Output
 

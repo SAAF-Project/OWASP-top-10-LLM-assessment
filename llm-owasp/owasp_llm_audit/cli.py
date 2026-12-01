@@ -14,7 +14,6 @@ Examples:
 from __future__ import annotations
 import argparse
 import itertools
-import os
 import sys
 import threading
 from pathlib import Path
@@ -24,6 +23,7 @@ from owasp_llm_audit.collector import collect_snapshot, collect_text_snapshot, F
 from owasp_llm_audit.controls import load_controls, CONTROL_IDS
 from owasp_llm_audit.auditor import Assessment, assess, assess_all, MODEL
 from owasp_llm_audit.report import format_report
+from owasp_llm_audit.providers import ProviderConfigurationError, resolve_config, create_client
 
 _print_lock = threading.Lock()
 
@@ -78,16 +78,24 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true",
                         help="Skip API calls and generate a synthetic report")
     parser.add_argument("--text", action="store_true", help="Treat the single target argument as a description")
-    parser.add_argument("--model", default=MODEL, help="Explicit model identifier; no provider/model fallback")
+    parser.add_argument("--model", default=None, help="Explicit model; required for OpenAI, no fallback")
+    parser.add_argument("--provider", choices=("anthropic", "openai"), default="anthropic")
+    parser.add_argument("--base-url", help="Explicit HTTPS API endpoint; defaults to the selected provider")
+    parser.add_argument("--api-key-env", help="Credential variable name; required for a custom endpoint")
     args = parser.parse_args(argv)
     if (args.text or "-" in args.target) and (len(args.target) != 1 or args.filter):
         parser.error("Description/stdin input requires one target and no filename filter")
-    if not args.model.strip():
+    if args.model is not None and not args.model.strip():
         parser.error("Model identifier must not be empty")
 
-    if not args.dry_run and not os.environ.get("ANTHROPIC_API_KEY"):
-        print("ERROR: ANTHROPIC_API_KEY is not set.", file=sys.stderr)
-        return 3
+    config = None
+    if not args.dry_run:
+        try:
+            config = resolve_config(args.provider, args.model, args.base_url, args.api_key_env,
+                                    default_model=MODEL)
+        except ProviderConfigurationError as error:
+            print(f"Provider not configured: {error}", file=sys.stderr)
+            return 3
 
     out_path = Path(args.output) if args.output else (
         Path("description_owasp_audit.md") if args.text or args.target == ["-"]
@@ -125,16 +133,21 @@ def main(argv=None) -> int:
     if args.dry_run:
         assessments = [_dry_run_assessment(c.id, c.name) for c in controls]
     else:
-        client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=0, timeout=60.0)
-        if args.control:
-            # Single control — no need for thread pool
-            a = assess(material, controls[0], client, sources=sources, model=args.model)
-            _on_result(a)
-            assessments = [a]
-        else:
-            # Fix 5: max_workers=2 to avoid hammering rate limits with large material
-            assessments = assess_all(material, controls, client, on_result=_on_result, max_workers=2,
-                                  sources=sources, model=args.model)
+        try:
+            client = create_client(config)
+        except ProviderConfigurationError as error:
+            print(f"Provider not configured: {error}", file=sys.stderr)
+            return 3
+        try:
+            if args.control:
+                a = assess(material, controls[0], client, sources=sources, model=config.model)
+                _on_result(a)
+                assessments = [a]
+            else:
+                assessments = assess_all(material, controls, client, on_result=_on_result, max_workers=2,
+                                        sources=sources, model=config.model)
+        finally:
+            client.close()
 
     print("[4/4] Generating report")
     # Fix 4: sensible default output path
