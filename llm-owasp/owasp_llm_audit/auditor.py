@@ -12,6 +12,7 @@ from pathlib import Path
 
 # Fix 1: import using package-relative path so the module works from any cwd
 from .controls import Control
+from .providers import ProviderFailure
 
 MODEL = "claude-opus-4-6"
 
@@ -206,7 +207,7 @@ Assess this agent against the control above. Return JSON only.
             wait = min(30, max(0, wait))
             print(f"\n      [{control.id}] Rate limit — waiting {wait:.0f}s...", end=" ", flush=True)
             time.sleep(wait)
-        except anthropic.AnthropicError:
+        except (anthropic.AnthropicError, ProviderFailure):
             return _unassessed(control, "Provider failure; outcome not assessed")
 
     if response is None:

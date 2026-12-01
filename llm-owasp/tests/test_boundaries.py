@@ -151,12 +151,17 @@ def test_cli_incomplete_reply_writes_unknown_and_returns_three(tmp_path, monkeyp
     target.write_text("pass")
     output = tmp_path / "unknown.md"
     constructor = Mock(return_value=fake_client(stop=None))
+    transport = Mock()
+    monkeypatch.setattr(cli.anthropic, "DefaultHttpxClient", Mock(return_value=transport))
     monkeypatch.setattr(cli.anthropic, "Anthropic", constructor)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "synthetic-key")
     assert cli.main([str(target), "--control", "LLM01", "--output", str(output)]) == 3
     assert "NOT_ASSESSED" in output.read_text()
     assert "Informational" not in output.read_text()
-    assert constructor.call_args.kwargs == {"api_key": "synthetic-key", "max_retries": 0, "timeout": 60.0}
+    assert constructor.call_args.kwargs == {
+        "api_key": "synthetic-key", "max_retries": 0, "timeout": 60.0,
+        "base_url": "https://api.anthropic.com", "http_client": transport,
+    }
 
 
 def test_report_unknown_and_local_finding_schema():

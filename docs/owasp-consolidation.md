@@ -7,6 +7,15 @@ behaviour or test evidence.
 
 ## Source revisions and credit
 
+- Provider-selection proposal: huisman's draft [PR #7](https://github.com/SAAF-Project/OWASP-top-10-LLM-assessment/pull/7),
+  exact original `983ef97f8a5534d9ca8fe01dad8a4a20bc01af34`.
+  The provider-selection intent is ported into the maintained CLI and a small
+  package-local adapter. Its older shared root client and changes to standalone
+  reviewer/Flask paths are not applied. The canonical snapshot, citation, strict
+  response-validation and NEVER_NA implementation is retained. The source draft
+  and original authorship remain available; the ancestry-preserving local merge
+  retains the safe current tree instead of reviving those historical paths.
+  See `llm-owasp/README.md` for the integrated CLI paths and the unchanged legacy APIs.
 - Legacy repository: [`SAAF-Project/llm_owasp`](https://github.com/SAAF-Project/llm_owasp),
   default `c362effbfdf63e210b30d4dd6e2cd60804061a8c`.
 - Original single-control contribution: [PR #1](https://github.com/SAAF-Project/llm_owasp/pull/1),
