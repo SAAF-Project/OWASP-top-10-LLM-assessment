@@ -53,11 +53,14 @@ a previous file surviving input failure is historical and must not be accepted a
 correctness, budget limits, region/retention and an authenticated review workflow
 remain unassessed. See the security notes below and [criteria](AUDIT-CRITERIA.md).
 
-PR #14's original standards contribution is retained and extended. Draft provider
-PR #7 is not included: it changes multiple tool paths and needs its own design,
-compatibility and provider validation. PR #4's bytecode-removal effect is already
-present on main; that PR remains open for its maintainer to reconcile. This establishes the maintained pipeline and explicit compatibility surfaces;
-source histories and original PRs remain available. No repository is archived.
+[PR #14](https://github.com/SAAF-Project/OWASP-top-10-LLM-assessment/pull/14)
+retains the original standards contribution. The separately reviewed provider
+contribution [PR #7](https://github.com/SAAF-Project/OWASP-top-10-LLM-assessment/pull/7)
+was merged as `17800932a00a2b5f18e90e5231ada3af87c59c4c`.
+[PR #4](https://github.com/SAAF-Project/OWASP-top-10-LLM-assessment/pull/4)
+was closed after its bytecode-removal effect was incorporated. Keep the
+original PRs and commit history as the attribution trail. The existing
+compatibility and evaluation limits above still apply.
 
 ## Repository structure
 
@@ -176,8 +179,8 @@ See section 7 of [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md) for details and gaps.
 
 ## Model and data residency
 
-- Where data goes: the source and config files you submit for review are sent to the Anthropic API, a hosted service, along with the system prompt. The model is named in the Model section above.
-- TODO(owner): state the region where the provider processes and retains the data, and whether a local or EU-hosted option is supported. Open PR #7 makes the provider configurable.
+- The documented Anthropic profile sends selected source and configuration files with the prompt to that hosted provider. Provider configuration support was integrated in PR #7.
+- TODO(owner): confirm the actual provider, model, data location and retention for each deployment, including whether a local or EU-hosted option has been approved.
 
 ## Limitations and human review
 
@@ -232,6 +235,6 @@ and quote heuristics, not independent validation of a vulnerability or mitigatio
 
 The separate Flask portals accept uploads and repository URLs and have their own
 remaining access/clone/output risks. Do not expose them as a production service
-based on this pipeline's CI. The provider abstraction in draft PR #7, and any
-consolidation with other repositories, require separate design/review. No endpoint
-is switched, no source history is removed and no live security testing is performed.
+based on this pipeline's CI. Check the chosen provider and deployment
+separately before relying on them. Further consolidation requires its own
+review. The offline checks cover the documented source-review route.
