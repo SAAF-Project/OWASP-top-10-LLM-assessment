@@ -25,7 +25,7 @@ Record exact source/tool commits, dependency-lock hash, interpreter, date, comma
 and result. No real provider, live attack or private target was used. The pipeline
 checks do not cover the separate Flask/CLI reviewers, copied prototypes or
 compliance-agent runtime. `NOT_ASSESSED` extends the result contract; consumers
-must handle it. See [LICENSE](LICENSE) for the scope of the MIT grant. Owner acceptance remains open. Draft
+must handle it. See [LICENSE](LICENSE) for the MIT terms and [NOTICE.md](NOTICE.md) for their scope. Owner acceptance remains open. Draft
 provider PR #7 and consolidation remain separate work.
 
 ## Historical criteria and recorded model runs

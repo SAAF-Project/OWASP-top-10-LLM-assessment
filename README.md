@@ -192,7 +192,7 @@ The tools follow the SAAF command allowlist (`regulatory/guardrails/allowed-comm
 
 ## License and contact
 
-- License: The [MIT licence](LICENSE) covers Mathijs Schouten’s own contributions. Other authors retain their rights. Imported tools and OWASP material retain their own terms.
+- License: SAAF uses the [MIT licence](LICENSE) for its original work. See [coverage and exceptions](NOTICE.md) for the contributions covered here. Other authors retain their rights. Imported tools and OWASP material retain their own terms.
 - Maintainer: TODO(owner): name the maintainer(s). `AUDIT-CRITERIA.md` currently says "SAAF Project".
 - Plans: [`plans/hackathon-2/ellert-van-der-vecht-llm-owasp.md`](plans/hackathon-2/ellert-van-der-vecht-llm-owasp.md) and [`llm-owasp/plan.md`](llm-owasp/plan.md).
 
