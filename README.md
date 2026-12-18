@@ -7,9 +7,8 @@ Tools that prepare draft source reviews mapped to the OWASP Top 10 for LLM Appli
 
 The tested component is `llm-owasp/owasp_llm_audit`. Other reviewers, Flask portals,
 prototypes and the compliance-agent copy remain separate implementations; their
-runtime or security is not established by this CI. There is no accepted named
-maintainer or root repository licence. Existing contributors and documents remain
-in history; no licence or owner assignment is inferred.
+runtime or security is not established by this CI. A named maintainer has yet to accept the role.
+See [LICENSE](LICENSE) for the scope of the MIT grant.
 
 From the repository root, using Python 3.11/3.12 in an isolated environment:
 
@@ -193,7 +192,7 @@ The tools follow the SAAF command allowlist (`regulatory/guardrails/allowed-comm
 
 ## License and contact
 
-- License: TODO(owner): licence to be decided by Stichting SAAF.
+- License: The [MIT licence](LICENSE) covers Mathijs Schouten’s own contributions. Other authors retain their rights. Imported tools and OWASP material retain their own terms.
 - Maintainer: TODO(owner): name the maintainer(s). `AUDIT-CRITERIA.md` currently says "SAAF Project".
 - Plans: [`plans/hackathon-2/ellert-van-der-vecht-llm-owasp.md`](plans/hackathon-2/ellert-van-der-vecht-llm-owasp.md) and [`llm-owasp/plan.md`](llm-owasp/plan.md).
 
@@ -206,7 +205,7 @@ The tools follow the SAAF command allowlist (`regulatory/guardrails/allowed-comm
 
 The [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md)
 applies, including its reporting routes and response commitments. These technical
-notes supplement that policy; repository owner and licence acceptance remain open.
+notes supplement that policy; repository ownership and rights outside the MIT grant remain open.
 
 This repository contains several separate review tools. The new offline CI covers
 `llm-owasp/owasp_llm_audit`, not every Flask portal, copied prototype, provider
